@@ -1,6 +1,6 @@
 # coin_hunterV1
 
-[![coin_hunterV1](https://cupid.hackclub.com/api/games/z8a3jmqnyq/thumbnail.png?v=3896268c83ba)](https://cupid.hackclub.com/play/z8a3jmqnyq)
+[![coin_hunterV1](https://cupid.hackclub.com/api/games/z8a3jmqnyq/thumbnail.png?v=d59ee260650e)](https://cupid.hackclub.com/play/z8a3jmqnyq)
 
 **[Play it on Cupid](https://cupid.hackclub.com/play/z8a3jmqnyq)**
 

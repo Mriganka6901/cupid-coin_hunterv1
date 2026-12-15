@@ -26,6 +26,11 @@ local coins = {
 }
 local score = 0
 
+-- Win state and Shift-dash twist variables
+local won = false
+local dashCd, dashDur, dashSpd = 1.0, 0.14, 420
+local dashCool, dashT = 0, 0
+
 local function hitsWall(box)
   for _, wall in ipairs(walls) do
     if box.x < wall.x + wall.w and wall.x < box.x + box.w
@@ -77,21 +82,30 @@ local function nearWall()
   return false
 end
 
-local function endGame(reason)
-  if over then return end
-  over, msg, isNew = true, reason, false
+-- Only updates best time when the player wins (collects all coins)
+local function winGame()
+  if over or won then return end
+  over, won, isNew = true, true, false
+  msg = "YOU WIN!"
   local ran = LIMIT - t
-  if ran > best then
+  if best == 0 or ran < best then
     best, isNew = ran, true
     love.filesystem.write("best.txt", string.format("%.2f", best))
   end
+end
+
+local function endGame(reason)
+  if over then return end
+  over, won, isNew = true, false, false
+  msg = reason
   sndHit:stop()
   sndHit:play()
 end
 
 local function reset()
   player.x, player.y = 384, 284
-  t, over, msg, isNew, cool = LIMIT, false, "", false, 0
+  t, over, won, msg, isNew, cool = LIMIT, false, false, "", false, 0
+  dashCool, dashT = 0, 0
   score = 0
   for _, coin in ipairs(coins) do
     coin.collected = false
@@ -118,13 +132,20 @@ function love.update(dt)
   end
 
   t, cool = math.max(0, t - dt), math.max(0, cool - dt)
+  dashCool, dashT = math.max(0, dashCool - dt), math.max(0, dashT - dt)
+
+  if love.keyboard.isDown("lshift") and dashCool <= 0 and dashT <= 0 then
+    dashT, dashCool = dashDur, dashCd
+  end
+
+  local spd = dashT > 0 and dashSpd or player.speed
   local px, py = player.x, player.y
 
   local dx, dy = 0, 0
-  if love.keyboard.isDown("left") then dx = -player.speed * dt end
-  if love.keyboard.isDown("right") then dx = player.speed * dt end
-  if love.keyboard.isDown("up") then dy = -player.speed * dt end
-  if love.keyboard.isDown("down") then dy = player.speed * dt end
+  if love.keyboard.isDown("left") then dx = -spd * dt end
+  if love.keyboard.isDown("right") then dx = spd * dt end
+  if love.keyboard.isDown("up") then dy = -spd * dt end
+  if love.keyboard.isDown("down") then dy = spd * dt end
 
   player.x = player.x + dx
   if hitsWall(player) then
@@ -144,6 +165,10 @@ function love.update(dt)
     if not coin.collected and overlaps(player, coin) then
       coin.collected = true
       score = score + 1
+      if score >= #coins then
+        winGame()
+        return
+      end
     end
   end
 
@@ -171,10 +196,6 @@ function love.draw()
     love.graphics.rectangle("line", w.x + 2, w.y + 2, w.w - 4, w.h - 4)
   end
 
-  love.graphics.setColor(1 , 1, 1)
-  love.graphics.print("COLLECT THE YELLOW SQUARES WITHIN 20 SEC. BUT DONT TOUCH ANY OBSTACLE!!", 210, 12)
-    drawSprite(images.player, player)
-
   love.graphics.setColor(1, 0.85, 0.2)
   for _, coin in ipairs(coins) do
     if not coin.collected then
@@ -185,9 +206,15 @@ function love.draw()
   love.graphics.setColor(1, 1, 1)
   drawSprite(images.player, player)
 
+  love.graphics.setColor(0, 0, 0)
+  love.graphics.print("COLLECT THE YELLOW SQUARES WITHIN 20 SEC. BUT DONT TOUCH ANY OBSTACLE!!", 210, 12)
   love.graphics.print(string.format("Time: %.1fs | Best: %.2fs", t, best), 48, 8)
   love.graphics.print("Coins: " .. score .. " / " .. #coins, 48, 30)
+
   if over then
-    love.graphics.print(msg .. (isNew and " - NEW RECORD!" or "") .. " [ R to retry]", 240, 290)
+    local bestLabel = best > 0 and string.format("%.2fs", best) or "--"
+    local status = won and ("YOU WIN! (" .. string.format("%.2fs", LIMIT - t) .. ")") or msg
+    local endText = status .. " | Best: " .. bestLabel .. (isNew and " - NEW RECORD!" or "") .. " [ R to retry]"
+    love.graphics.printf(endText, 55, 220, (WIDTH - 110) / 4, "center", 0, 4, 4)
   end
 end
